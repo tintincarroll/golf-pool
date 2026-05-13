@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — White's Golf Pool</title>
+<style>
+  :root {
+    --green:       #1D9E75;
+    --green-light: #E1F5EE;
+    --green-dark:  #085041;
+    --green-mid:   #0F6E56;
+    --amber:       #BA7517;
+    --amber-light: #FAEEDA;
+    --red:         #A32D2D;
+    --red-light:   #FCEBEB;
+    --purple:      #534AB7;
+    --purple-light:#EEEDFE;
+    --ink:         #1a1a1a;
+    --muted:       #6b6b6b;
+    --border:      rgba(0,0,0,0.1);
+    --bg:          #F7F5F0;
+    --card:        #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Helvetica Neue', Arial, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; }
+
+  /* ── Login ── */
+  #login-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+  .login-box { background: var(--card); border: 0.5px solid var(--border); border-radius: 12px; padding: 2rem; width: 100%; max-width: 340px; text-align: center; }
+  .login-logo { width: 56px; margin-bottom: 1rem; }
+  .login-title { font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+  .login-sub { font-size: 13px; color: var(--muted); margin-bottom: 1.5rem; }
+  .login-box input { width: 100%; padding: 10px 12px; font-size: 15px; border: 0.5px solid rgba(0,0,0,0.15); border-radius: 6px; margin-bottom: 10px; outline: none; }
+  .login-box input:focus { border-color: var(--green); }
+  .login-btn { width: 100%; padding: 11px; background: var(--ink); border: none; border-radius: 8px; color: white; font-size: 14px; cursor: pointer; }
+  .login-btn:hover { opacity: 0.85; }
+  .login-err { font-size: 13px; color: var(--red); margin-top: 8px; display: none; }
+
+  /* ── App shell ── */
+  #app { display: none; }
+  .top-bar { background: var(--ink); color: white; padding: 12px 1.25rem; display: flex; align-items: center; justify-content: space-between; }
+  .top-bar-title { font-size: 14px; font-weight: 600; }
+  .top-bar-sub { font-size: 12px; color: rgba(255,255,255,0.5); margin-top: 1px; font-style: italic; }
+  .top-logo { width: 36px; filter: brightness(0) invert(1); opacity: 0.8; }
+
+  .nav { display: flex; background: var(--card); border-bottom: 0.5px solid var(--border); overflow-x: auto; }
+  .nav-btn { padding: 11px 16px; background: none; border: none; border-bottom: 2px solid transparent; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; transition: all 0.15s; }
+  .nav-btn.active { color: var(--green-mid); border-bottom-color: var(--green); font-weight: 500; }
+
+  .view { display: none; padding: 1.25rem; max-width: 860px; margin: 0 auto; }
+  .view.active { display: block; }
+
+  /* ── Cards ── */
+  .card { background: var(--card); border: 0.5px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+  .section-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 10px; }
+
+  /* ── Stats ── */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin-bottom: 1rem; }
+  .stat { background: var(--bg); border-radius: 8px; padding: 12px; }
+  .stat-val { font-size: 22px; font-weight: 600; color: var(--ink); }
+  .stat-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+
+  /* ── Filters ── */
+  .filter-row { display: flex; gap: 6px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .filter-btn { padding: 5px 14px; border-radius: 20px; font-size: 12px; border: 0.5px solid var(--border); background: none; color: var(--muted); cursor: pointer; }
+  .filter-btn.active { background: var(--bg); color: var(--ink); border-color: rgba(0,0,0,0.25); font-weight: 600; }
+
+  /* ── Bet items ── */
+  .bet-list { display: flex; flex-direction: column; gap: 8px; }
+  .bet-item { background: var(--card); border: 0.5px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+  .bet-item.cancelled { opacity: 0.5; }
+  .bet-header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .bet-name { font-weight: 600; font-size: 14px; }
+  .bet-detail { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 10px; }
+  .badge-pending   { background: var(--amber-light); color: var(--amber); }
+  .badge-approved  { background: var(--green-light); color: var(--green-mid); }
+  .badge-rejected  { background: var(--red-light); color: var(--red); }
+  .badge-cancelled { background: #f0f0f0; color: #888; }
+  .action-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .act-btn { padding: 5px 14px; border-radius: 6px; font-size: 12px; cursor: pointer; border: 0.5px solid; font-weight: 500; transition: all 0.15s; }
+  .act-approve { background: var(--green-light); color: var(--green-dark); border-color: var(--green); }
+  .act-approve:hover { background: #9FE1CB; }
+  .act-reject  { background: var(--red-light); color: var(--red); border-color: #f7c1c1; }
+  .act-reject:hover  { background: #f7c1c1; }
+  .act-cancel  { background: #f0f0f0; color: #555; border-color: #ddd; }
+  .act-cancel:hover  { background: #ddd; }
+  .no-items { text-align: center; padding: 2rem; color: var(--muted); font-size: 14px; }
+
+  /* ── Withdraw panel ── */
+  .withdraw-row { display: flex; gap: 8px; align-items: center; margin-bottom: 1rem; }
+  .withdraw-row select { flex: 1; font-size: 13px; padding: 8px 10px; border: 0.5px solid var(--border); border-radius: 6px; background: white; outline: none; }
+  .withdraw-btn { padding: 8px 16px; background: var(--red-light); border: 0.5px solid #f7c1c1; border-radius: 6px; color: var(--red); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .withdraw-btn:hover { background: #f7c1c1; }
+  .withdrawn-banner { background: var(--red-light); border: 0.5px solid #f7c1c1; border-radius: 6px; padding: 8px 12px; font-size: 12px; color: #7a1f1f; margin-bottom: 1rem; display: none; }
+
+  /* ── Divider ── */
+  .divider { height: 0.5px; background: var(--border); margin: 1rem 0; }
+
+  /* ── Golfer management ── */
+  .golfer-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 1rem; }
+  .golfer-row { display: flex; align-items: center; gap: 8px; background: var(--bg); border-radius: 6px; padding: 8px 10px; }
+  .golfer-row.withdrawn-row { opacity: 0.5; }
+  .golfer-row input { flex: 1; font-size: 14px; background: transparent; border: none; outline: none; color: var(--ink); padding: 0; }
+  .golfer-row input:focus { background: white; border: 0.5px solid var(--green); border-radius: 4px; padding: 2px 6px; }
+  .gcount { font-size: 11px; color: var(--muted); font-weight: 600; background: white; border: 0.5px solid var(--border); border-radius: 12px; padding: 2px 8px; white-space: nowrap; }
+  .g-del-btn { padding: 3px 9px; border: 0.5px solid var(--border); border-radius: 4px; background: none; color: var(--muted); font-size: 11px; cursor: pointer; }
+  .g-del-btn:hover { background: var(--red-light); color: var(--red); border-color: #f7c1c1; }
+  .add-golfer-row { display: flex; gap: 8px; }
+  .add-golfer-row input { flex: 1; font-size: 14px; }
+  .add-golfer-btn { padding: 8px 16px; background: var(--green); border: none; border-radius: 6px; color: white; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .add-golfer-btn:hover { opacity: 0.9; }
+  .total-players { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* ── Payouts ── */
+  .slider-row { display: grid; grid-template-columns: 130px 1fr 50px 90px; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .slider-lbl { font-size: 13px; color: var(--ink); }
+  .slider-lbl span { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .pct-v { font-size: 14px; font-weight: 600; text-align: right; }
+  .pot-v { font-size: 13px; color: var(--muted); text-align: right; }
+  input[type=range] { width: 100%; }
+  input[type=range]:disabled { opacity: 0.4; cursor: not-allowed; }
+  .total-row { display: flex; justify-content: space-between; padding-top: 10px; border-top: 0.5px solid var(--border); margin-top: 4px; }
+  .total-ok   { color: var(--green-mid); font-weight: 600; }
+  .total-bad  { color: var(--red);       font-weight: 600; }
+  .save-btn { width: 100%; padding: 11px; background: var(--green); border: none; border-radius: 8px; color: white; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 1rem; }
+  .save-btn:hover { opacity: 0.9; }
+  .save-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .locked-notice { background: var(--amber-light); border: 0.5px solid #FAC775; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #633806; margin-bottom: 1rem; display: none; }
+
+  /* ── Preview bar ── */
+  .preview-bar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; gap: 1px; margin: 10px 0; }
+  .bar-seg { display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; transition: width 0.3s; overflow: hidden; white-space: nowrap; color: white; }
+  .bar-1st     { background: #1D9E75; }
+  .bar-2nd     { background: #5DCAA5; color: #04342C; }
+  .bar-3rd     { background: #9FE1CB; color: #085041; }
+  .bar-4th     { background: #C8F0E3; color: #085041; }
+  .bar-house   { background: #888780; }
+  .bar-charity { background: #7F77DD; }
+
+  /* ── Toggles ── */
+  .toggle-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-lbl { font-size: 13px; }
+  .toggle-lbl span { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .toggle { position: relative; width: 34px; height: 20px; background: #ccc; border-radius: 10px; cursor: pointer; transition: background 0.2s; flex-shrink: 0; }
+  .toggle.on { background: var(--green); }
+  .toggle-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: white; border-radius: 50%; transition: transform 0.2s; }
+  .toggle.on .toggle-knob { transform: translateX(14px); }
+
+  /* ── Settings inputs ── */
+  .field-label { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 5px; }
+  input[type=text], input[type=date], input[type=number] {
+    width: 100%; padding: 9px 11px; font-size: 14px; border: 0.5px solid rgba(0,0,0,0.15);
+    border-radius: 6px; background: #fafafa; color: var(--ink); outline: none; margin-bottom: 14px;
+  }
+  input:focus { border-color: var(--green); background: white; }
+
+  /* ── Misc ── */
+  .add-place-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 0.5px dashed rgba(0,0,0,0.2); border-radius: 6px; font-size: 13px; color: var(--muted); cursor: pointer; background: none; margin-top: 6px; }
+  .add-place-btn:hover { background: var(--bg); }
+  .add-place-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .warn-msg { font-size: 12px; color: var(--red); margin-top: 6px; display: none; }
+  .payout-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  .leg { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .spinner { text-align: center; padding: 3rem; color: var(--muted); font-size: 14px; }
+  .rem-place-btn { padding: 2px 8px; border: 0.5px solid var(--border); border-radius: 4px; font-size: 11px; color: var(--muted); cursor: pointer; background: none; }
+  .rem-place-btn:hover { background: var(--red-light); color: var(--red); border-color: #f7c1c1; }
+</style>
+</head>
+<body>
+
+<!-- ── Login ── -->
+<div id="login-screen">
+  <div class="login-box">
+    <img class="login-logo" src="data:image/png;base64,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" alt="White's crest">
+    <div class="login-title">Admin Portal</div>
+    <div class="login-sub">White's Golf Singles Championship</div>
+    <input type="password" id="pass-input" placeholder="Passphrase" onkeydown="if(event.key==='Enter')login()">
+    <button class="login-btn" onclick="login()">Sign in</button>
+    <div class="login-err" id="login-err">Incorrect passphrase</div>
+  </div>
+</div>
+
+<!-- ── App ── -->
+<div id="app">
+  <div class="top-bar">
+    <div>
+      <div class="top-bar-title">White's Golf Singles Championship</div>
+      <div class="top-bar-sub">The Charles Sweeny Trophy — Admin</div>
+    </div>
+    <img class="top-logo" src="data:image/png;base64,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" alt="White's crest">
+  </div>
+
+  <div class="nav">
+    <button class="nav-btn active" onclick="switchView('bets',this)">Bets</button>
+    <button class="nav-btn" onclick="switchView('golfers',this)">Players</button>
+    <button class="nav-btn" onclick="switchView('payouts',this)">Payouts</button>
+    <button class="nav-btn" onclick="switchView('settings',this)">Settings</button>
+  </div>
+
+  <!-- ── BETS VIEW ── -->
+  <div id="view-bets" class="view active">
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat"><div class="stat-val" id="s-pot">—</div><div class="stat-lbl">Total pot</div></div>
+      <div class="stat"><div class="stat-val" id="s-approved">—</div><div class="stat-lbl">Approved</div></div>
+      <div class="stat"><div class="stat-val" id="s-pending">—</div><div class="stat-lbl">Pending</div></div>
+      <div class="stat"><div class="stat-val" id="s-cancelled">—</div><div class="stat-lbl">Cancelled</div></div>
+    </div>
+
+    <div class="card">
+      <p class="section-label">Cancel by withdrawn player</p>
+      <div class="withdrawn-banner" id="withdrawn-banner"></div>
+      <div class="withdraw-row">
+        <select id="golfer-select"><option value="">Select player to withdraw...</option></select>
+        <button class="withdraw-btn" onclick="withdrawGolfer()">Withdraw &amp; cancel bets</button>
+      </div>
+      <div class="divider"></div>
+      <p class="section-label">All bets</p>
+      <div class="filter-row">
+        <button class="filter-btn active" onclick="filterBets('all',this)">All</button>
+        <button class="filter-btn" onclick="filterBets('pending',this)">Pending</button>
+        <button class="filter-btn" onclick="filterBets('approved',this)">Approved</button>
+        <button class="filter-btn" onclick="filterBets('rejected',this)">Rejected</button>
+        <button class="filter-btn" onclick="filterBets('cancelled',this)">Cancelled</button>
+      </div>
+      <div class="bet-list" id="bet-list"><div class="spinner">Loading...</div></div>
+    </div>
+  </div>
+
+  <!-- ── GOLFERS VIEW ── -->
+  <div id="view-golfers" class="view">
+    <div class="card">
+      <p class="section-label">Add player</p>
+      <div class="add-golfer-row">
+        <input type="text" id="new-golfer-name" placeholder="Full name" onkeydown="if(event.key==='Enter')addGolfer()">
+        <button class="add-golfer-btn" onclick="addGolfer()">Add</button>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <p class="section-label" style="margin:0">Player list</p>
+        <div class="total-players" id="total-players"></div>
+      </div>
+      <div class="golfer-list" id="golfer-list"><div class="spinner">Loading...</div></div>
+    </div>
+  </div>
+
+  <!-- ── PAYOUTS VIEW ── -->
+  <div id="view-payouts" class="view">
+    <div class="locked-notice" id="locked-notice">
+      Payout settings are locked — bets have been approved. Settings were saved at first approval.
+    </div>
+
+    <div class="card">
+      <p class="section-label">Pot preview</p>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Based on £<span id="preview-pot">0</span> approved pot</div>
+      <div class="preview-bar" id="preview-bar"></div>
+      <div class="payout-legend" id="payout-legend"></div>
+    </div>
+
+    <div class="card">
+      <p class="section-label">Deductions (off the top)</p>
+      <div class="slider-row">
+        <div class="slider-lbl">House take<span>Organiser's cut</span></div>
+        <input type="range" id="s-house" min="0" max="30" step="1" value="10" oninput="recalcPayouts()">
+        <div class="pct-v" id="v-house">10%</div>
+        <div class="pot-v" id="p-house">£0</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-lbl">Charity<span id="charity-slider-sub">Optional</span></div>
+        <input type="range" id="s-charity" min="0" max="30" step="1" value="10" oninput="recalcPayouts()">
+        <div class="pct-v" id="v-charity">10%</div>
+        <div class="pot-v" id="p-charity">£0</div>
+      </div>
+
+      <div class="divider"></div>
+      <p class="section-label">Prize places</p>
+      <div id="places-wrap"></div>
+      <button class="add-place-btn" id="add-place-btn" onclick="addPlace()">+ Add 3rd place</button>
+
+      <div class="total-row">
+        <span style="font-size:13px;font-weight:600">Total</span>
+        <div>
+          <span id="total-pct" class="total-ok">100%</span>
+          <span style="font-size:11px;color:var(--muted);margin-left:6px">must = 100%</span>
+        </div>
+      </div>
+      <div class="warn-msg" id="warn-msg">Percentages must add up to exactly 100%.</div>
+      <button class="save-btn" id="save-payouts-btn" onclick="savePayouts()">Save payout settings</button>
+    </div>
+  </div>
+
+  <!-- ── SETTINGS VIEW ── -->
+  <div id="view-settings" class="view">
+    <div class="card">
+      <p class="section-label">Betting controls</p>
+      <div class="toggle-row">
+        <div class="toggle-lbl">Auto-approve bets<span>New bets go live immediately without review</span></div>
+        <div class="toggle on" id="t-auto" onclick="toggleSetting('autoApprove','t-auto')"><div class="toggle-knob"></div></div>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-lbl">Betting open<span>Allow new bets to be submitted</span></div>
+        <div class="toggle on" id="t-open" onclick="toggleSetting('bettingOpen','t-open')"><div class="toggle-knob"></div></div>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-lbl">Show live odds publicly<span>Bettors can see pot size and payout breakdown</span></div>
+        <div class="toggle on" id="t-odds" onclick="toggleSetting('showLiveOdds','t-odds')"><div class="toggle-knob"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <p class="section-label">Event details</p>
+      <label class="field-label">Event name</label>
+      <input type="text" id="f-eventName" value="White's Golf Singles Championship">
+      <label class="field-label">Trophy name</label>
+      <input type="text" id="f-trophyName" value="The Charles Sweeny Trophy">
+      <label class="field-label">Event date</label>
+      <input type="date" id="f-eventDate">
+      <label class="field-label">Charity name (shown on public page)</label>
+      <input type="text" id="f-charityName" placeholder="e.g. Royal British Legion">
+      <button class="save-btn" style="margin-top:0" onclick="saveEventSettings()">Save event settings</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzmpTvOiJlTFHgGZqwukUVaKXFGJNxi7kj3DhTjtvali7mIwu9_cGf0cjRy-_YY5RFPXQ/exec'; // ← paste your deployed web app URL
+var PASS = '';
+var appData = {};
+var currentFilter = 'all';
+var places = [{ label:'1st place', pct:60 }, { label:'2nd place', pct:20 }];
+var nextPlaceNum = 3;
+var toggleStates = { autoApprove: true, bettingOpen: true, showLiveOdds: true };
+
+// ── Login ────────────────────────────────────────────────────
+function login() {
+  var p = document.getElementById('pass-input').value;
+  document.getElementById('login-err').style.display = 'none';
+  fetch(SCRIPT_URL, { method:'POST', body:JSON.stringify({ action:'adminLogin', pass:p }) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d.ok) {
+        PASS = p;
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+        loadData();
+      } else {
+        document.getElementById('login-err').style.display = 'block';
+      }
+    })
+    .catch(function(){ document.getElementById('login-err').textContent = 'Connection error.'; document.getElementById('login-err').style.display='block'; });
+}
+
+// ── Data ─────────────────────────────────────────────────────
+function loadData() {
+  fetch(SCRIPT_URL + '?action=adminData&pass=' + encodeURIComponent(PASS))
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d.ok) return;
+      appData = d;
+      renderStats();
+      renderBets();
+      renderGolferSelect();
+      renderGolferList();
+      renderPayoutsView();
+      renderSettings();
+    });
+}
+
+function api(payload, cb) {
+  payload.pass = PASS;
+  fetch(SCRIPT_URL, { method:'POST', body:JSON.stringify(payload) })
+    .then(function(r){ return r.json(); })
+    .then(function(d){ if (cb) cb(d); loadData(); })
+    .catch(function(e){ alert('Error: ' + e.message); });
+}
+
+// ── Stats ─────────────────────────────────────────────────────
+function renderStats() {
+  var bets      = appData.bets || [];
+  var approved  = bets.filter(function(b){ return b.status==='approved'; });
+  var pending   = bets.filter(function(b){ return b.status==='pending'; });
+  var cancelled = bets.filter(function(b){ return b.status==='cancelled'; });
+  var pot       = approved.reduce(function(s,b){ return s+b.stake; }, 0);
+  document.getElementById('s-pot').textContent      = '£' + pot.toLocaleString();
+  document.getElementById('s-approved').textContent = approved.length;
+  document.getElementById('s-pending').textContent  = pending.length;
+  document.getElementById('s-cancelled').textContent = cancelled.length;
+}
+
+// ── Bets ──────────────────────────────────────────────────────
+function filterBets(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(function(b){ b.classList.remove('active'); });
+  btn.classList.add('active');
+  renderBets();
+}
+
+function renderBets() {
+  var bets = (appData.bets || []).slice().reverse();
+  var list = document.getElementById('bet-list');
+  var filtered = currentFilter === 'all' ? bets : bets.filter(function(b){ return b.status===currentFilter; });
+  if (!filtered.length) { list.innerHTML = '<div class="no-items">No bets found</div>'; return; }
+  var golfers = appData.golfers || [];
+  list.innerHTML = filtered.map(function(b){
+    var gObj = golfers.find(function(g){ return g.name===b.golfer; });
+    var wNote = (gObj && gObj.withdrawn) ? ' <span style="color:'+getCSSVar('--red')+';font-size:11px">(player withdrawn)</span>' : '';
+    var actions = '';
+    if (b.status==='pending') {
+      actions = '<div class="action-row">'
+        + '<button class="act-btn act-approve" onclick="updateBet(\''+b.id+'\',\'approved\')">Approve</button>'
+        + '<button class="act-btn act-reject" onclick="updateBet(\''+b.id+'\',\'rejected\')">Reject</button>'
+        + '<button class="act-btn act-cancel" onclick="updateBet(\''+b.id+'\',\'cancelled\')">Cancel</button>'
+        + '</div>';
+    } else if (b.status==='approved') {
+      actions = '<div class="action-row"><button class="act-btn act-cancel" onclick="updateBet(\''+b.id+'\',\'cancelled\')">Cancel bet</button></div>';
+    }
+    return '<div class="bet-item' + (b.status==='cancelled'?' cancelled':'') + '">'
+      + '<div class="bet-header">'
+      + '<div><div class="bet-name">'+b.name+'</div>'
+      + '<div class="bet-detail">'+b.golfer+wNote+' &middot; £'+b.stake+'</div></div>'
+      + '<span class="badge badge-'+b.status+'">'+b.status+'</span>'
+      + '</div>' + actions + '</div>';
+  }).join('');
+}
+
+function updateBet(id, status) {
+  api({ action:'updateBet', id:id, status:status });
+}
+
+// ── Golfer select (withdraw panel) ────────────────────────────
+function renderGolferSelect() {
+  var sel = document.getElementById('golfer-select');
+  var active = (appData.golfers || []).filter(function(g){ return !g.withdrawn; });
+  sel.innerHTML = '<option value="">Select player to withdraw...</option>'
+    + active.map(function(g){ return '<option value="'+g.id+'">'+g.name+'</option>'; }).join('');
+}
+
+function withdrawGolfer() {
+  var sel = document.getElementById('golfer-select');
+  var id  = sel.value;
+  var gObj = (appData.golfers||[]).find(function(g){ return g.id===id; });
+  if (!gObj) { alert('Select a player first.'); return; }
+  var affected = (appData.bets||[]).filter(function(b){ return b.golfer===gObj.name && b.status!=='rejected' && b.status!=='cancelled'; });
+  if (!confirm('Withdraw '+gObj.name+'? This will cancel '+affected.length+' active bet(s).')) return;
+  api({ action:'withdrawGolfer', id:id }, function(){
+    var banner = document.getElementById('withdrawn-banner');
+    var withdrawn = (appData.golfers||[]).filter(function(g){ return g.withdrawn; }).map(function(g){ return g.name; });
+    if (withdrawn.length) {
+      banner.textContent = 'Withdrawn players (all bets cancelled): ' + withdrawn.join(', ');
+      banner.style.display = 'block';
+    }
+  });
+}
+
+// ── Golfer list management ────────────────────────────────────
+function renderGolferList() {
+  var list    = document.getElementById('golfer-list');
+  var golfers = appData.golfers || [];
+  var bets    = appData.bets || [];
+  document.getElementById('total-players').textContent = golfers.filter(function(g){ return !g.withdrawn; }).length + ' active players';
+  if (!golfers.length) { list.innerHTML = '<div class="no-items">No players added yet.</div>'; return; }
+  list.innerHTML = golfers.map(function(g){
+    var betCount = bets.filter(function(b){ return b.golfer===g.name && b.status==='approved'; }).length;
+    var wTag = g.withdrawn ? '<span class="badge badge-cancelled" style="font-size:10px">withdrawn</span>' : '';
+    return '<div class="golfer-row' + (g.withdrawn?' withdrawn-row':'') + '">'
+      + '<input type="text" value="'+escHtml(g.name)+'" onblur="renameGolfer(\''+g.id+'\',this.value)" title="Click to rename">'
+      + wTag
+      + '<span class="gcount">'+betCount+' bet'+(betCount!==1?'s':'')+'</span>'
+      + (!g.withdrawn ? '<button class="g-del-btn" onclick="removeGolfer(\''+g.id+'\',\''+escHtml(g.name)+'\')">Remove</button>' : '')
+      + '</div>';
+  }).join('');
+}
+
+function addGolfer() {
+  var name = document.getElementById('new-golfer-name').value.trim();
+  if (!name) return;
+  api({ action:'addGolfer', name:name });
+  document.getElementById('new-golfer-name').value = '';
+}
+
+function removeGolfer(id, name) {
+  if (!confirm('Remove '+name+' from the player list?')) return;
+  api({ action:'removeGolfer', id:id });
+}
+
+function renameGolfer(id, newName) {
+  newName = newName.trim();
+  if (!newName) return;
+  api({ action:'updateGolfer', id:id, name:newName });
+}
+
+// ── Payouts ───────────────────────────────────────────────────
+function renderPayoutsView() {
+  var cfg     = appData.payouts || { house:10, charity:10, places:[{label:'1st place',pct:60},{label:'2nd place',pct:20}] };
+  var locked  = appData.settings && appData.settings.payoutsLocked;
+  var charName = (appData.settings && appData.settings.charityName) || 'Charity';
+
+  document.getElementById('locked-notice').style.display = locked ? 'block' : 'none';
+  document.getElementById('s-house').value   = cfg.house;
+  document.getElementById('s-charity').value = cfg.charity;
+  document.getElementById('charity-slider-sub').textContent = charName;
+  document.getElementById('preview-pot').textContent = appData.pot || 0;
+
+  if (locked) {
+    ['s-house','s-charity'].forEach(function(id){ document.getElementById(id).disabled = true; });
+  }
+
+  places = (cfg.places || []).map(function(p){ return { label:p.label, pct:p.pct }; });
+  nextPlaceNum = places.length + 1;
+  renderPlaces(locked);
+  recalcPayouts();
+}
+
+function renderPlaces(locked) {
+  var LABELS = ['1st place','2nd place','3rd place','4th place'];
+  var SUBS   = ['Winner','Runner-up','3rd place','4th place'];
+  var BAR_CLS = ['bar-1st','bar-2nd','bar-3rd','bar-4th'];
+  var wrap = document.getElementById('places-wrap');
+  wrap.innerHTML = places.map(function(p, i){
+    var canRemove = i > 0 && !locked;
+    return '<div class="slider-row" id="place-row-'+i+'">'
+      + '<div class="slider-lbl" style="display:flex;align-items:center;justify-content:space-between;gap:4px">'
+      + '<span>'+LABELS[i]+'<span style="display:block;font-size:11px;color:var(--muted)">'+SUBS[i]+'</span></span>'
+      + (canRemove ? '<button class="rem-place-btn" onclick="removePlace('+i+')">✕</button>' : '')
+      + '</div>'
+      + '<input type="range" class="place-slider" min="0" max="100" step="1" value="'+p.pct+'" oninput="updatePlacePct('+i+',this.value)"'+(locked?' disabled':'')+'>'
+      + '<div class="pct-v place-pct">'+p.pct+'%</div>'
+      + '<div class="pot-v place-pot">£0</div>'
+      + '</div>';
+  }).join('');
+
+  var addBtn = document.getElementById('add-place-btn');
+  if (places.length >= 4 || locked) {
+    addBtn.disabled = true; addBtn.textContent = places.length >= 4 ? 'Max 4 places' : '';
+  } else {
+    addBtn.disabled = false;
+    addBtn.textContent = '+ Add ' + LABELS[places.length].toLowerCase();
+  }
+}
+
+function addPlace() {
+  if (places.length >= 4) return;
+  var LABELS = ['1st place','2nd place','3rd place','4th place'];
+  places.push({ label: LABELS[places.length], pct: 0 });
+  renderPlaces(false);
+  recalcPayouts();
+}
+
+function removePlace(i) {
+  places.splice(i, 1);
+  renderPlaces(false);
+  recalcPayouts();
+}
+
+function updatePlacePct(i, v) {
+  places[i].pct = parseInt(v);
+  recalcPayouts();
+}
+
+function recalcPayouts() {
+  var pot     = parseInt(appData.pot) || 0;
+  var house   = parseInt(document.getElementById('s-house').value) || 0;
+  var charity = parseInt(document.getElementById('s-charity').value) || 0;
+  document.getElementById('v-house').textContent = house + '%';
+  document.getElementById('p-house').textContent = '£' + Math.round(pot * house / 100);
+  document.getElementById('v-charity').textContent = charity + '%';
+  document.getElementById('p-charity').textContent = '£' + Math.round(pot * charity / 100);
+
+  var placeTotal = 0;
+  document.querySelectorAll('.place-slider').forEach(function(s, i){
+    var v = parseInt(s.value) || 0;
+    places[i] = places[i] || { label:'', pct:0 };
+    places[i].pct = v;
+    placeTotal += v;
+    var row = s.closest('.slider-row');
+    if (row) {
+      row.querySelector('.place-pct').textContent = v + '%';
+      row.querySelector('.place-pot').textContent = '£' + Math.round(pot * v / 100);
+    }
+  });
+
+  var total = house + charity + placeTotal;
+  var tEl   = document.getElementById('total-pct');
+  tEl.textContent = total + '%';
+  tEl.className   = total === 100 ? 'total-ok' : 'total-bad';
+  document.getElementById('warn-msg').style.display        = total !== 100 ? 'block' : 'none';
+  var saveBtn = document.getElementById('save-payouts-btn');
+  if (saveBtn) saveBtn.disabled = total !== 100 || (appData.settings && appData.settings.payoutsLocked);
+
+  updatePreviewBar(house, charity, pot);
+}
+
+function updatePreviewBar(house, charity, pot) {
+  var BAR_CLS = ['bar-1st','bar-2nd','bar-3rd','bar-4th'];
+  var bar     = document.getElementById('preview-bar');
+  var leg     = document.getElementById('payout-legend');
+  var LEG_COLS = ['#1D9E75','#5DCAA5','#9FE1CB','#C8F0E3','#888780','#7F77DD'];
+  var segs = [];
+  places.forEach(function(p, i){ if (p.pct > 0) segs.push({ label:p.label, pct:p.pct, cls:BAR_CLS[i] }); });
+  if (house   > 0) segs.push({ label:'House', pct:house, cls:'bar-house' });
+  if (charity > 0) segs.push({ label:'Charity', pct:charity, cls:'bar-charity' });
+
+  bar.innerHTML = segs.map(function(s){
+    return '<div class="bar-seg '+s.cls+'" style="width:'+s.pct+'%">'+s.pct+'%</div>';
+  }).join('');
+
+  var COLS = ['#1D9E75','#5DCAA5','#9FE1CB','#C8F0E3','#888780','#7F77DD'];
+  leg.innerHTML = segs.map(function(s, i){
+    return '<div class="leg"><div class="leg-dot" style="background:'+COLS[i]+'"></div>'
+      + s.label + ' — £' + Math.round(pot * s.pct / 100) + ' (' + s.pct + '%)</div>';
+  }).join('');
+}
+
+function savePayouts() {
+  var house   = parseInt(document.getElementById('s-house').value) || 0;
+  var charity = parseInt(document.getElementById('s-charity').value) || 0;
+  api({ action:'savePayouts', house:house, charity:charity, places:places });
+}
+
+// ── Settings ──────────────────────────────────────────────────
+function renderSettings() {
+  var s = appData.settings || {};
+  setToggle('t-auto', s.autoApprove !== false);
+  setToggle('t-open', s.bettingOpen !== false);
+  setToggle('t-odds', s.showLiveOdds !== false);
+  setValue('f-eventName',  s.eventName  || "White's Golf Singles Championship");
+  setValue('f-trophyName', s.trophyName || 'The Charles Sweeny Trophy');
+  setValue('f-eventDate',  s.eventDate  || '');
+  setValue('f-charityName',s.charityName|| '');
+}
+
+function setToggle(id, on) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  if (on) el.classList.add('on'); else el.classList.remove('on');
+}
+
+function setValue(id, v) {
+  var el = document.getElementById(id); if (el) el.value = v;
+}
+
+function toggleSetting(key, toggleId) {
+  var el = document.getElementById(toggleId);
+  var nowOn = !el.classList.contains('on');
+  if (nowOn) el.classList.add('on'); else el.classList.remove('on');
+  var payload = { action:'saveSettings' };
+  payload[key] = nowOn;
+  api(payload);
+}
+
+function saveEventSettings() {
+  api({
+    action:      'saveSettings',
+    eventName:   document.getElementById('f-eventName').value,
+    trophyName:  document.getElementById('f-trophyName').value,
+    eventDate:   document.getElementById('f-eventDate').value,
+    charityName: document.getElementById('f-charityName').value
+  }, function(){ alert('Event settings saved.'); });
+}
+
+// ── Nav ───────────────────────────────────────────────────────
+function switchView(v, btn) {
+  document.querySelectorAll('.view').forEach(function(el){ el.classList.remove('active'); });
+  document.querySelectorAll('.nav-btn').forEach(function(el){ el.classList.remove('active'); });
+  document.getElementById('view-'+v).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+function escHtml(s){ return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function getCSSVar(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+</script>
+</body>
+</html>
